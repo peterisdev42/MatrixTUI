@@ -7,10 +7,8 @@ use ratatui::{
     widgets::{Block, Borders, List, ListItem, ListState, Paragraph, Wrap},
 };
 
-const BG: Color = Color::Rgb(17, 21, 27);
 const ACCENT: Color = Color::Rgb(134, 185, 255);
 const MUTED: Color = Color::Rgb(130, 146, 165);
-const SELECTED: Color = Color::Rgb(38, 59, 83);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LayoutMode {
@@ -31,7 +29,6 @@ pub fn mode(width: u16) -> LayoutMode {
 
 pub fn render(frame: &mut Frame, app: &App) {
     let outer = frame.area();
-    frame.render_widget(Block::default().style(Style::default().bg(BG)), outer);
     if outer.height < 4 || outer.width < 15 {
         return;
     }
@@ -72,7 +69,7 @@ fn render_menu(frame: &mut Frame, area: Rect, app: &App) {
         Line::raw("")
     };
     frame.render_widget(
-        Paragraph::new(name).style(Style::default().bg(Color::Rgb(33, 43, 56))),
+        Paragraph::new(name),
         regions[0],
     );
     frame.render_widget(
@@ -81,7 +78,7 @@ fn render_menu(frame: &mut Frame, area: Rect, app: &App) {
             .style(
                 Style::default()
                     .fg(Color::Rgb(155, 200, 174))
-                    .bg(Color::Rgb(33, 43, 56)),
+                    
             ),
         regions[1],
     );
@@ -175,8 +172,8 @@ fn render_list(frame: &mut Frame, area: Rect, values: Vec<String>, selected: usi
     let list = List::new(items)
         .highlight_style(
             Style::default()
-                .bg(if focused { SELECTED } else { BG })
-                .fg(if focused { Color::White } else { MUTED }),
+                .fg(if focused { ACCENT } else { MUTED })
+                .add_modifier(if focused { Modifier::BOLD | Modifier::REVERSED } else { Modifier::empty() }),
         )
         .highlight_symbol(if focused { "▸ " } else { "  " });
     let mut state = ListState::default();
@@ -230,25 +227,28 @@ fn render_navigation(frame: &mut Frame, area: Rect, app: &App) {
 }
 
 fn render_conversation(frame: &mut Frame, area: Rect, app: &App) {
-    let inner = pane(
-        frame,
-        area,
-        "Conversation",
-        2,
-        app.pane == Pane::Conversation,
-    );
-    let show_composer = app.composer_visible() && inner.height >= 6;
-    let chunks = if show_composer {
+    let show_composer = app.conversation_view == ConversationView::Composer && area.height >= 8;
+    let sections = if show_composer {
         Layout::default()
             .direction(Direction::Vertical)
-            .constraints([Constraint::Min(1), Constraint::Length(4)])
-            .split(inner)
+            .constraints([Constraint::Min(1), Constraint::Length(5)])
+            .split(area)
     } else {
         Layout::default()
             .direction(Direction::Vertical)
             .constraints([Constraint::Min(1), Constraint::Length(0)])
-            .split(inner)
+            .split(area)
     };
+
+    let timeline_focused =
+        app.pane == Pane::Conversation && app.conversation_view == ConversationView::Timeline;
+    let timeline_block = Block::default()
+        .borders(Borders::ALL)
+        .title(" Conversation · F2 ")
+        .border_style(Style::default().fg(if timeline_focused || !show_composer { ACCENT } else { MUTED }));
+    let timeline_inner = timeline_block.inner(sections[0]);
+    frame.render_widget(timeline_block, sections[0]);
+
     let messages: Vec<String> = app
         .messages_in_view()
         .iter()
@@ -256,33 +256,34 @@ fn render_conversation(frame: &mut Frame, area: Rect, app: &App) {
         .collect();
     render_list(
         frame,
-        chunks[0],
+        timeline_inner,
         messages,
         app.timeline_cursor,
-        app.pane == Pane::Conversation && app.conversation_view == ConversationView::Timeline,
+        timeline_focused,
     );
+
     if show_composer {
-        let focused =
+        let composer_focused =
             app.pane == Pane::Conversation && app.conversation_view == ConversationView::Composer;
         let composer_block = Block::default()
             .borders(Borders::ALL)
             .title(" Composer ")
-            .border_style(Style::default().fg(if focused { ACCENT } else { MUTED }));
-        let text: String = if app.composer.is_empty() {
+            .border_style(Style::default().fg(if composer_focused { ACCENT } else { MUTED }));
+        let composer_inner = composer_block.inner(sections[1]);
+        frame.render_widget(composer_block, sections[1]);
+
+        let mut chars = app.composer.clone();
+        if composer_focused {
+            chars.insert(app.composer_cursor.min(chars.len()), '│');
+        }
+        let text = if chars.is_empty() {
             "Write a message…".to_owned()
         } else {
-            let mut chars = app.composer.clone();
-            if focused {
-                chars.insert(app.composer_cursor, '│');
-            }
             chars.into_iter().collect()
         };
-        let area = chunks[1];
         frame.render_widget(
-            Paragraph::new(text)
-                .block(composer_block)
-                .wrap(Wrap { trim: false }),
-            area,
+            Paragraph::new(text).wrap(Wrap { trim: false }),
+            composer_inner,
         );
     }
 }
@@ -341,11 +342,7 @@ fn render_hints(frame: &mut Frame, area: Rect, app: &App) {
         Pane::Inspector => " ↑↓ Select   ←→ / PgUp/PgDn Page   Enter Details",
     };
     frame.render_widget(
-        Paragraph::new(hint).style(
-            Style::default()
-                .fg(Color::Rgb(203, 213, 225))
-                .bg(Color::Rgb(33, 43, 56)),
-        ),
+        Paragraph::new(hint).style(Style::default().fg(Color::Rgb(203, 213, 225))),
         area,
     );
 }

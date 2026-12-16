@@ -8,7 +8,7 @@ use app::App;
 use crossterm::event::{self, Event, KeyEventKind};
 
 fn main() -> io::Result<()> {
-    ratatui::run(|mut terminal| {
+    ratatui::run(|terminal| {
         let mut app = App::default();
         loop {
             terminal.draw(|frame| ui::render(frame, &app))?;

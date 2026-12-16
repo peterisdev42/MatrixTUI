@@ -568,6 +568,18 @@ mod tests {
         app.active_room = 1;
         assert_eq!(app.nav_views().len(), 2);
     }
+
+    #[test]
+    fn control_number_shortcuts_focus_each_pane() {
+        let mut app = App::default();
+        app.on_key(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::CONTROL));
+        assert_eq!(app.pane, Pane::Navigation);
+        app.on_key(KeyEvent::new(KeyCode::Char('3'), KeyModifiers::CONTROL));
+        assert_eq!(app.pane, Pane::Inspector);
+        app.on_key(KeyEvent::new(KeyCode::Char('2'), KeyModifiers::CONTROL));
+        assert_eq!(app.pane, Pane::Conversation);
+    }
+
     #[test]
     fn composer_visibility_is_derived() {
         let mut app = App::default();

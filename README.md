@@ -21,24 +21,31 @@ cargo run
 
 Press **Ctrl+C** to exit, or **Q** when not editing.
 
-## Navigation
+## Keyboard model
 
 | Key | Behavior |
 | --- | --- |
-| F1 / F2 / F3 | Focus Navigation / Conversation / Inspector |
-| Ctrl+← / Ctrl+→ | Move focus to previous / next pane (terminal-dependent fallback) |
-| Ctrl+O | Cycle focused pane |
-| Tab / Shift+Tab | Cycle views within focused pane |
-| ↑ / ↓ | Move through list items |
-| ← / → | Previous/next page (currently five items) |
-| PageUp / PageDown | Alternative paging |
-| Home / End | Start/end of loaded list |
-| Enter | Activate selected item; in Composer, send mock message |
-| R (Timeline) | Reply to focused message |
+| ← / → | Switch focus between Navigation, Conversation and Inspector (wraps around) |
+| ↑ / ↓ | Navigate items inside the focused panel; in Composer, move the text cursor vertically |
+| Tab / Shift+Tab | Cycle the focused panel's own Tabbar; no effect in Conversation |
+| Enter (Timeline) | Open Composer |
+| Enter (Composer) | Close Composer without sending |
+| Cmd+Enter / Ctrl+Enter | Send the message |
+| Shift+Enter | Insert a newline |
+| ← / → (Composer) | Move the text cursor |
+| Ctrl/Cmd+← / → (Composer) | Move to the beginning/end of the current line |
+| Ctrl/Cmd+↑ / ↓ (Composer) | Move to the beginning/end of the whole draft |
+| Shift+Arrow (Composer) | Extend or shrink the text selection |
+| Backspace / Delete | Delete selection or character |
+| PageUp / PageDown | Move through the list by five items |
+| Home / End | First/last item in a panel |
+| F1 / F2 / F3 | Directly focus Navigation / Conversation / Inspector |
 | Esc (Thread) | Return to room Timeline |
-| Shift+Enter or Ctrl+J (Composer) | Insert newline (subject to terminal support) |
+| Q (outside Composer) | Quit |
 
-The pane titles use **Navigation · F1**, **Conversation · F2** and **Inspector · F3** in the top border. F1–F3 are the primary bindings. Ctrl+← / Ctrl+→ and Ctrl+O provide fallback pane switching. Ctrl+number shortcuts are intentionally not used because many terminal keyboard protocols do not report them reliably.
+Arrow keys are context-sensitive: while the Composer is open, horizontal and vertical arrows belong to text editing; otherwise, ← / → switch panels and ↑ / ↓ navigate the focused panel. Cmd is recognized through terminal key protocols that report the Super modifier; terminal support varies. F1–F3 remain direct-focus fallbacks.
+
+The pane titles use **Navigation · F1**, **Conversation · F2** and **Inspector · F3**.
 
 ### Layout
 
@@ -52,8 +59,8 @@ Pane widths use terminal **character columns**, not percentages. The top menu-in
 
 - Navigation: Spaces, Rooms, and a contextual Threads tab if the current room has threads.
 - Selecting a Space opens Rooms filtered to that space; **← All Rooms** clears the filter.
-- Conversation: Timeline and Composer are sibling views; Tab switches between them. The Composer is hidden when Timeline is focused and appears below it when Composer is focused.
-- Timeline messages show the mapped display name on the left, message time on the right, and body on the following line. Mock Matrix sender IDs are resolved through the local `USERS` profile table; a live client should populate this mapping from room member/profile state.
+- Conversation: Timeline and Composer are sibling regions. Enter opens/closes the Composer; Cmd/Ctrl+Enter sends and Shift+Enter inserts a newline. The Composer is hidden when closed.
+- Timeline messages use the compact `[TIME][username]: [message]` format. Mock Matrix sender IDs are resolved through the local `USERS` profile table; a live client should populate this mapping from room member/profile state.
 - Inspector: Details, Members and Pinned.
 
 The MenuBar currently contains only the E2EE indicator (for mock encrypted rooms), the room name when Conversation is focused, and right-aligned global status. No dropdown menus are implemented.
@@ -71,7 +78,7 @@ The macOS GitHub Actions workflow runs formatting, linting, tests and a release 
 
 ## Boundaries and next steps
 
-This is a **working UI foundation**, not an SDK-connected client. It intentionally omits login, network synchronization, real encryption, persistence, message receipts, and a production text editor. The demo Composer uses character-based editing and should be upgraded for Unicode grapheme-aware editing, IME and bracketed paste before real messaging. Page navigation currently advances five list items; viewport-aware paging and variable-height Timeline scrolling should be implemented before production use.
+This is a **working UI foundation**, not an SDK-connected client. It intentionally omits login, network synchronization, real encryption, persistence, message receipts, and a production text editor. The demo Composer uses character-based editing with basic cursor movement and selection; it should be upgraded for Unicode grapheme-aware editing, IME and bracketed paste before real messaging. Page navigation currently advances five list items; viewport-aware paging and variable-height Timeline scrolling should be implemented before production use.
 
 Future work: define a typed Action Registry, swap mock state for a Service Facade and matrix-rust-sdk adapter, add resilient async state, and compare fixed vs dynamic Threads tabs.
 

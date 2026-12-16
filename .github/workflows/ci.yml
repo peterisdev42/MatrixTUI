@@ -19,8 +19,14 @@ jobs:
       - name: Rustfmt
         run: cargo +1.100.1 fmt --all -- --check
       - name: Clippy
-        run: cargo +1.100.1 clippy --all-targets -- -D warnings
+        run: cargo +1.100.1 clippy --locked --all-targets -- -D warnings
       - name: Tests
-        run: cargo +1.100.1 test --all-targets
+        run: cargo +1.100.1 test --locked --all-targets
       - name: Release build
-        run: cargo +1.100.1 build --release
+        run: cargo +1.100.1 build --locked --release
+      - name: Package macOS executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: matrix-tui-macos
+          path: target/release/matrix-tui
+          if-no-files-found: error

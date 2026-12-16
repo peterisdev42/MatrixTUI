@@ -78,7 +78,7 @@ The macOS GitHub Actions workflow runs formatting, linting, tests and a release 
 
 ## Boundaries and next steps
 
-This is a **working UI foundation**, not an SDK-connected client. It intentionally omits login, network synchronization, real encryption, persistence, message receipts, and a production text editor. The demo Composer uses character-based editing with basic cursor movement and selection; it should be upgraded for Unicode grapheme-aware editing, IME and bracketed paste before real messaging. Page navigation currently advances five list items; viewport-aware paging and variable-height Timeline scrolling should be implemented before production use.
+This is a **working UI foundation**, not an SDK-connected client. It intentionally omits login, network synchronization, real encryption, persistence, message receipts, and a production text editor. The demo Composer uses character-based editing with basic cursor movement, line/document boundaries and Shift+Arrow selection; it should be upgraded for Unicode grapheme-aware editing, IME and bracketed paste before real messaging. Page navigation currently advances five list items; viewport-aware paging and variable-height Timeline scrolling should be implemented before production use.
 
 Future work: define a typed Action Registry, swap mock state for a Service Facade and matrix-rust-sdk adapter, add resilient async state, and compare fixed vs dynamic Threads tabs.
 

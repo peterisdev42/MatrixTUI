@@ -68,10 +68,7 @@ fn render_menu(frame: &mut Frame, area: Rect, app: &App) {
     } else {
         Line::raw("")
     };
-    frame.render_widget(
-        Paragraph::new(name),
-        regions[0],
-    );
+    frame.render_widget(Paragraph::new(name), regions[0]);
     frame.render_widget(
         Paragraph::new("● Online  Verified  Mock")
             .alignment(ratatui::layout::Alignment::Right)
@@ -173,7 +170,11 @@ fn render_list(frame: &mut Frame, area: Rect, values: Vec<String>, selected: usi
         .highlight_style(
             Style::default()
                 .fg(if focused { ACCENT } else { MUTED })
-                .add_modifier(if focused { Modifier::BOLD | Modifier::UNDERLINED } else { Modifier::empty() }),
+                .add_modifier(if focused {
+                    Modifier::BOLD | Modifier::UNDERLINED
+                } else {
+                    Modifier::empty()
+                }),
         )
         .highlight_symbol(if focused { "▸ " } else { "  " });
     let mut state = ListState::default();
@@ -245,7 +246,11 @@ fn render_conversation(frame: &mut Frame, area: Rect, app: &App) {
     let timeline_block = Block::default()
         .borders(Borders::ALL)
         .title(" Conversation · F2 ")
-        .border_style(Style::default().fg(if timeline_focused || !show_composer { ACCENT } else { MUTED }));
+        .border_style(Style::default().fg(if timeline_focused || !show_composer {
+            ACCENT
+        } else {
+            MUTED
+        }));
     let timeline_inner = timeline_block.inner(sections[0]);
     frame.render_widget(timeline_block, sections[0]);
 

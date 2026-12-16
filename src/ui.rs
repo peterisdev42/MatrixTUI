@@ -1,4 +1,6 @@
-use crate::app::{display_name, App, ConversationView, InspectorView, MEMBERS, NavView, Pane, ROOMS, SPACES};
+use crate::app::{
+    App, ConversationView, InspectorView, MEMBERS, NavView, Pane, ROOMS, SPACES, display_name,
+};
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},

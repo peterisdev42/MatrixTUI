@@ -173,7 +173,7 @@ fn render_list(frame: &mut Frame, area: Rect, values: Vec<String>, selected: usi
         .highlight_style(
             Style::default()
                 .fg(if focused { ACCENT } else { MUTED })
-                .add_modifier(if focused { Modifier::BOLD | Modifier::REVERSED } else { Modifier::empty() }),
+                .add_modifier(if focused { Modifier::BOLD | Modifier::UNDERLINED } else { Modifier::empty() }),
         )
         .highlight_symbol(if focused { "▸ " } else { "  " });
     let mut state = ListState::default();

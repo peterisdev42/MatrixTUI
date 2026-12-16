@@ -554,10 +554,11 @@ impl App {
     }
 
     fn line_end(&self, cursor: usize) -> usize {
-        cursor + self.composer[cursor..]
-            .iter()
-            .position(|ch| *ch == '\n')
-            .unwrap_or(self.composer.len() - cursor)
+        cursor
+            + self.composer[cursor..]
+                .iter()
+                .position(|ch| *ch == '\n')
+                .unwrap_or(self.composer.len() - cursor)
     }
 
     fn vertical_cursor(&self, cursor: usize, down: bool) -> usize {
@@ -617,7 +618,9 @@ impl App {
 
         match key.code {
             KeyCode::Char(ch)
-                if !mods.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER) =>
+                if !mods.intersects(
+                    KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER,
+                ) =>
             {
                 self.insert_char(ch);
             }
@@ -648,10 +651,22 @@ impl App {
         if self.pane == Pane::Conversation && self.composer_visible() {
             // Editing owns the horizontal arrows; Ctrl/Cmd+arrows provide editor boundaries.
             if key.code == KeyCode::Enter
-                || key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER)
-                || matches!(key.code, KeyCode::Left | KeyCode::Right | KeyCode::Up | KeyCode::Down
-                    | KeyCode::Home | KeyCode::End | KeyCode::Backspace | KeyCode::Delete
-                    | KeyCode::Esc | KeyCode::Char(_))
+                || key
+                    .modifiers
+                    .intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER)
+                || matches!(
+                    key.code,
+                    KeyCode::Left
+                        | KeyCode::Right
+                        | KeyCode::Up
+                        | KeyCode::Down
+                        | KeyCode::Home
+                        | KeyCode::End
+                        | KeyCode::Backspace
+                        | KeyCode::Delete
+                        | KeyCode::Esc
+                        | KeyCode::Char(_)
+                )
             {
                 self.edit_composer(key);
                 return;

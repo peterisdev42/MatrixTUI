@@ -489,6 +489,18 @@ impl App {
                 self.pane = Pane::Inspector;
                 return;
             }
+            (KeyCode::Char('1'), mods) if mods.contains(KeyModifiers::CONTROL) => {
+                self.pane = Pane::Navigation;
+                return;
+            }
+            (KeyCode::Char('2'), mods) if mods.contains(KeyModifiers::CONTROL) => {
+                self.pane = Pane::Conversation;
+                return;
+            }
+            (KeyCode::Char('3'), mods) if mods.contains(KeyModifiers::CONTROL) => {
+                self.pane = Pane::Inspector;
+                return;
+            }
             (KeyCode::Char('o'), mods) if mods.contains(KeyModifiers::CONTROL) => {
                 self.pane = self.pane.next();
                 return;

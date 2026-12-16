@@ -26,7 +26,8 @@ Press **Ctrl+C** to exit, or **Q** when not editing.
 | Key | Behavior |
 | --- | --- |
 | F1 / F2 / F3 | Focus Navigation / Conversation / Inspector |
-| Ctrl+O | Cycle focused pane (experimental fallback for function keys) |
+| Ctrl+1 / Ctrl+2 / Ctrl+3 | Focus Navigation / Conversation / Inspector (fallback for function keys) |
+| Ctrl+O | Cycle focused pane |
 | Tab / Shift+Tab | Cycle views within focused pane |
 | ↑ / ↓ | Move through list items |
 | ← / → | Previous/next page (currently five items) |
@@ -37,7 +38,7 @@ Press **Ctrl+C** to exit, or **Q** when not editing.
 | Esc (Thread) | Return to room Timeline |
 | Shift+Enter or Ctrl+J (Composer) | Insert newline (subject to terminal support) |
 
-The pane titles use **Navigation · F1**, **Conversation · F2** and **Inspector · F3** in the top border. F1–F3 are the direct bindings, while Ctrl+O is a testable fallback rather than a finalized keybinding decision.
+The pane titles use **Navigation · F1**, **Conversation · F2** and **Inspector · F3** in the top border. F1–F3 are the primary bindings. Ctrl+1–Ctrl+3 provide direct fallback focus shortcuts; Ctrl+O cycles through panes.
 
 ### Layout
 
@@ -65,7 +66,7 @@ cargo test
 cargo build --release
 ```
 
-The macOS GitHub Actions workflow runs formatting, linting, tests and a release build.
+The macOS GitHub Actions workflow runs formatting, linting, tests and a release build, then uploads the executable as an artifact. The UI does not set terminal background colors; the terminal theme controls the background.
 
 ## Boundaries and next steps
 

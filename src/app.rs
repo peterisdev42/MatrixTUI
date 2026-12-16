@@ -318,8 +318,6 @@ impl App {
 
     pub fn composer_visible(&self) -> bool {
         self.conversation_view == ConversationView::Composer
-            || !self.composer.is_empty()
-            || self.replying_to.is_some()
     }
 
     pub fn nav_index(&self) -> usize {

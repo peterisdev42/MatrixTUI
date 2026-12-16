@@ -406,11 +406,15 @@ impl App {
     }
 
     fn reply_to_current(&mut self) {
-        if let Some(message) = self.messages_in_view().get(self.timeline_cursor) {
-            self.replying_to = Some(message.id);
+        if let Some((id, author)) = self
+            .messages_in_view()
+            .get(self.timeline_cursor)
+            .map(|message| (message.id, message.author))
+        {
+            self.replying_to = Some(id);
             self.pane = Pane::Conversation;
             self.conversation_view = ConversationView::Composer;
-            self.status = format!("Replying to {}", message.author);
+            self.status = format!("Replying to {author}");
         }
     }
 

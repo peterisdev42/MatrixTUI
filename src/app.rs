@@ -194,6 +194,7 @@ pub struct App {
     pub thread_messages: Vec<Message>,
     pub composer: Vec<char>,
     pub composer_cursor: usize,
+    pub composer_selection: Option<usize>,
     pub replying_to: Option<u64>,
     pub status: String,
     next_id: u64,
@@ -275,6 +276,7 @@ impl Default for App {
             ],
             composer: Vec::new(),
             composer_cursor: 0,
+            composer_selection: None,
             replying_to: None,
             status: "Mock session · offline data".to_owned(),
             next_id: 1000,
@@ -390,12 +392,7 @@ impl App {
                 self.nav_view =
                     views[(old + if backwards { views.len() - 1 } else { 1 }) % views.len()];
             }
-            Pane::Conversation => {
-                self.conversation_view = match self.conversation_view {
-                    ConversationView::Timeline => ConversationView::Composer,
-                    ConversationView::Composer => ConversationView::Timeline,
-                }
-            }
+            Pane::Conversation => {}
             Pane::Inspector => {
                 self.inspector_view = match (self.inspector_view, backwards) {
                     (InspectorView::Details, false) | (InspectorView::Pinned, true) => {
@@ -445,13 +442,9 @@ impl App {
             },
             Pane::Conversation => {
                 if self.conversation_view == ConversationView::Composer {
-                    self.send_message();
-                } else if let Some(message) = self.messages_in_view().get(self.timeline_cursor) {
-                    if message.thread {
-                        self.open_thread();
-                    } else {
-                        self.reply_to_current();
-                    }
+                    self.close_composer();
+                } else {
+                    self.open_composer();
                 }
             }
             Pane::Inspector => {
@@ -483,9 +476,23 @@ impl App {
         }
     }
 
+    fn open_composer(&mut self) {
+        self.conversation_view = ConversationView::Composer;
+        self.composer_cursor = self.composer.len();
+        self.composer_selection = None;
+        self.status = "Composer opened".into();
+    }
+
+    fn close_composer(&mut self) {
+        self.conversation_view = ConversationView::Timeline;
+        self.composer_selection = None;
+        self.status = "Composer closed".into();
+    }
+
     fn send_message(&mut self) {
         let text: String = self.composer.iter().collect();
         if text.trim().is_empty() {
+            self.close_composer();
             return;
         }
         let msg = Message {
@@ -505,113 +512,186 @@ impl App {
         }
         self.composer.clear();
         self.composer_cursor = 0;
+        self.composer_selection = None;
         self.replying_to = None;
+        self.close_composer();
         self.status = "Message sent locally (mock only)".into();
     }
 
+    fn selection_range(&self) -> Option<std::ops::Range<usize>> {
+        self.composer_selection
+            .map(|anchor| anchor.min(self.composer_cursor)..anchor.max(self.composer_cursor))
+            .filter(|range| !range.is_empty())
+    }
+
+    fn delete_selection(&mut self) -> bool {
+        if let Some(range) = self.selection_range() {
+            self.composer.drain(range.clone());
+            self.composer_cursor = range.start;
+            self.composer_selection = None;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn move_composer_cursor(&mut self, next: usize, selecting: bool) {
+        if selecting {
+            if self.composer_selection.is_none() {
+                self.composer_selection = Some(self.composer_cursor);
+            }
+        } else {
+            self.composer_selection = None;
+        }
+        self.composer_cursor = next.min(self.composer.len());
+    }
+
+    fn line_start(&self, cursor: usize) -> usize {
+        self.composer[..cursor]
+            .iter()
+            .rposition(|ch| *ch == '\\n')
+            .map_or(0, |index| index + 1)
+    }
+
+    fn line_end(&self, cursor: usize) -> usize {
+        cursor + self.composer[cursor..]
+            .iter()
+            .position(|ch| *ch == '\\n')
+            .unwrap_or(self.composer.len() - cursor)
+    }
+
+    fn vertical_cursor(&self, cursor: usize, down: bool) -> usize {
+        let start = self.line_start(cursor);
+        let column = cursor - start;
+        if down {
+            let end = self.line_end(cursor);
+            if end == self.composer.len() {
+                return cursor;
+            }
+            let next_start = end + 1;
+            let next_end = self.line_end(next_start);
+            next_start + column.min(next_end - next_start)
+        } else {
+            if start == 0 {
+                return cursor;
+            }
+            let previous_end = start - 1;
+            let previous_start = self.line_start(previous_end);
+            previous_start + column.min(previous_end - previous_start)
+        }
+    }
+
     fn edit_composer(&mut self, key: KeyEvent) {
-        match (key.code, key.modifiers) {
-            (KeyCode::Enter, mods) if mods.contains(KeyModifiers::SHIFT) => self.insert_char('\n'),
-            (KeyCode::Enter, _) => self.send_message(),
-            (KeyCode::Char('j'), mods) if mods.contains(KeyModifiers::CONTROL) => {
-                self.insert_char('\n')
+        let mods = key.modifiers;
+        let command = mods.intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER);
+        let selecting = mods.contains(KeyModifiers::SHIFT);
+
+        if key.code == KeyCode::Enter {
+            if selecting {
+                self.insert_char('\\n');
+            } else if command {
+                self.send_message();
+            } else {
+                self.close_composer();
             }
-            (KeyCode::Char(ch), mods)
-                if !mods.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
+            return;
+        }
+
+        let next = match key.code {
+            KeyCode::Left if command => Some(self.line_start(self.composer_cursor)),
+            KeyCode::Right if command => Some(self.line_end(self.composer_cursor)),
+            KeyCode::Up if command => Some(0),
+            KeyCode::Down if command => Some(self.composer.len()),
+            KeyCode::Left => Some(self.composer_cursor.saturating_sub(1)),
+            KeyCode::Right => Some((self.composer_cursor + 1).min(self.composer.len())),
+            KeyCode::Up => Some(self.vertical_cursor(self.composer_cursor, false)),
+            KeyCode::Down => Some(self.vertical_cursor(self.composer_cursor, true)),
+            KeyCode::Home => Some(self.line_start(self.composer_cursor)),
+            KeyCode::End => Some(self.line_end(self.composer_cursor)),
+            _ => None,
+        };
+        if let Some(next) = next {
+            self.move_composer_cursor(next, selecting);
+            return;
+        }
+
+        match key.code {
+            KeyCode::Char(ch)
+                if !mods.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER) =>
             {
-                self.insert_char(ch)
+                self.insert_char(ch);
             }
-            (KeyCode::Backspace, _) if self.composer_cursor > 0 => {
-                self.composer_cursor -= 1;
-                self.composer.remove(self.composer_cursor);
+            KeyCode::Backspace => {
+                if !self.delete_selection() && self.composer_cursor > 0 {
+                    self.composer_cursor -= 1;
+                    self.composer.remove(self.composer_cursor);
+                }
             }
-            (KeyCode::Delete, _) if self.composer_cursor < self.composer.len() => {
-                self.composer.remove(self.composer_cursor);
+            KeyCode::Delete => {
+                if !self.delete_selection() && self.composer_cursor < self.composer.len() {
+                    self.composer.remove(self.composer_cursor);
+                }
             }
-            (KeyCode::Left, _) => self.composer_cursor = self.composer_cursor.saturating_sub(1),
-            (KeyCode::Right, _) => {
-                self.composer_cursor = (self.composer_cursor + 1).min(self.composer.len())
-            }
-            (KeyCode::Home, _) => self.composer_cursor = 0,
-            (KeyCode::End, _) => self.composer_cursor = self.composer.len(),
-            (KeyCode::Esc, _) => {
-                self.conversation_view = ConversationView::Timeline;
-                self.replying_to = None;
-            }
+            KeyCode::Esc => self.close_composer(),
             _ => {}
         }
     }
 
     fn insert_char(&mut self, c: char) {
+        self.delete_selection();
         self.composer.insert(self.composer_cursor, c);
         self.composer_cursor += 1;
+        self.composer_selection = None;
     }
 
     pub fn on_key(&mut self, key: KeyEvent) {
-        // Global focus shortcuts take priority over text editing.
+        if self.pane == Pane::Conversation && self.composer_visible() {
+            // Editing owns the horizontal arrows; Ctrl/Cmd+arrows provide editor boundaries.
+            if key.code == KeyCode::Enter
+                || key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER)
+                || matches!(key.code, KeyCode::Left | KeyCode::Right | KeyCode::Up | KeyCode::Down
+                    | KeyCode::Home | KeyCode::End | KeyCode::Backspace | KeyCode::Delete
+                    | KeyCode::Esc | KeyCode::Char(_))
+            {
+                self.edit_composer(key);
+                return;
+            }
+        }
+
         match (key.code, key.modifiers) {
-            (KeyCode::F(1), _) => {
-                self.pane = Pane::Navigation;
-                return;
-            }
-            (KeyCode::F(2), _) => {
-                self.pane = Pane::Conversation;
-                return;
-            }
-            (KeyCode::F(3), _) => {
-                self.pane = Pane::Inspector;
-                return;
-            }
-            (KeyCode::Left, mods) if mods.contains(KeyModifiers::CONTROL) => {
+            (KeyCode::F(1), _) => self.pane = Pane::Navigation,
+            (KeyCode::F(2), _) => self.pane = Pane::Conversation,
+            (KeyCode::F(3), _) => self.pane = Pane::Inspector,
+            (KeyCode::Left, _) => {
                 self.pane = match self.pane {
                     Pane::Navigation => Pane::Inspector,
                     Pane::Conversation => Pane::Navigation,
                     Pane::Inspector => Pane::Conversation,
                 };
-                return;
             }
-            (KeyCode::Right, mods) if mods.contains(KeyModifiers::CONTROL) => {
-                self.pane = self.pane.next();
-                return;
-            }
-            (KeyCode::Char('o'), mods) if mods.contains(KeyModifiers::CONTROL) => {
-                self.pane = self.pane.next();
-                return;
-            }
+            (KeyCode::Right, _) => self.pane = self.pane.next(),
+            (KeyCode::Tab, _) => self.change_view(false),
+            (KeyCode::BackTab, _) => self.change_view(true),
             (KeyCode::Char('c'), mods) if mods.contains(KeyModifiers::CONTROL) => {
                 self.should_quit = true;
-                return;
             }
-            (KeyCode::Tab, _) => {
-                self.change_view(false);
-                return;
-            }
-            (KeyCode::BackTab, _) => {
-                self.change_view(true);
-                return;
-            }
-            _ => {}
-        }
-        if self.pane == Pane::Conversation && self.conversation_view == ConversationView::Composer {
-            self.edit_composer(key);
-            return;
-        }
-        match key.code {
-            KeyCode::Char('q') => self.should_quit = true,
-            KeyCode::Up => self.move_cursor(-1),
-            KeyCode::Down => self.move_cursor(1),
-            KeyCode::Left | KeyCode::PageUp => self.move_cursor(-5),
-            KeyCode::Right | KeyCode::PageDown => self.move_cursor(5),
-            KeyCode::Home => self.set_cursor(0),
-            KeyCode::End => self.set_cursor(self.item_count().saturating_sub(1)),
-            KeyCode::Enter => self.activate(),
-            KeyCode::Esc if self.active_thread.is_some() => {
-                self.active_thread = None;
-                self.timeline_cursor = 2;
-                self.status = "Back to room timeline".into();
-            }
-            KeyCode::Char('r') if self.pane == Pane::Conversation => self.reply_to_current(),
-            _ => {}
+            _ => match key.code {
+                KeyCode::Char('q') => self.should_quit = true,
+                KeyCode::Up => self.move_cursor(-1),
+                KeyCode::Down => self.move_cursor(1),
+                KeyCode::PageUp => self.move_cursor(-5),
+                KeyCode::PageDown => self.move_cursor(5),
+                KeyCode::Home => self.set_cursor(0),
+                KeyCode::End => self.set_cursor(self.item_count().saturating_sub(1)),
+                KeyCode::Enter => self.activate(),
+                KeyCode::Esc if self.active_thread.is_some() => {
+                    self.active_thread = None;
+                    self.timeline_cursor = 2;
+                    self.status = "Back to room timeline".into();
+                }
+                KeyCode::Char('r') if self.pane == Pane::Conversation => self.reply_to_current(),
+                _ => {}
+            },
         }
     }
 }

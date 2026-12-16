@@ -226,7 +226,7 @@ fn render_navigation(frame: &mut Frame, area: Rect, app: &App) {
 }
 
 fn render_conversation(frame: &mut Frame, area: Rect, app: &App) {
-    let show_composer = app.conversation_view == ConversationView::Composer && area.height >= 8;
+    let show_composer = app.composer_visible() && area.height >= 8;
     let sections = if show_composer {
         Layout::default()
             .direction(Direction::Vertical)

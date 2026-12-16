@@ -134,10 +134,22 @@ pub struct UserProfile {
 }
 
 pub const USERS: [UserProfile; 4] = [
-    UserProfile { user_id: "@alice:matrix.test", display_name: "Alice" },
-    UserProfile { user_id: "@bob:matrix.test", display_name: "Bob" },
-    UserProfile { user_id: "@charlie:matrix.test", display_name: "Charlie" },
-    UserProfile { user_id: "@you:matrix.test", display_name: "You" },
+    UserProfile {
+        user_id: "@alice:matrix.test",
+        display_name: "Alice",
+    },
+    UserProfile {
+        user_id: "@bob:matrix.test",
+        display_name: "Bob",
+    },
+    UserProfile {
+        user_id: "@charlie:matrix.test",
+        display_name: "Charlie",
+    },
+    UserProfile {
+        user_id: "@you:matrix.test",
+        display_name: "You",
+    },
 ];
 
 pub fn display_name(user_id: &str) -> &str {
@@ -202,8 +214,20 @@ impl Default for App {
             active_room: 0,
             active_thread: None,
             messages: vec![
-                Message::new(1, "@alice:matrix.test", "09:41", "Good morning, everyone!", false),
-                Message::new(2, "@bob:matrix.test", "09:42", "The new Matrix TUI is looking good.", false),
+                Message::new(
+                    1,
+                    "@alice:matrix.test",
+                    "09:41",
+                    "Good morning, everyone!",
+                    false,
+                ),
+                Message::new(
+                    2,
+                    "@bob:matrix.test",
+                    "09:42",
+                    "The new Matrix TUI is looking good.",
+                    false,
+                ),
                 Message::new(
                     3,
                     "@alice:matrix.test",
@@ -211,9 +235,27 @@ impl Default for App {
                     "Let's discuss the UI architecture and keyboard navigation.",
                     true,
                 ),
-                Message::new(4, "@you:matrix.test", "09:44", "F1-F3 focus panes; Tab switches views.", false),
-                Message::new(5, "@charlie:matrix.test", "09:45", "How will the composer behave?", false),
-                Message::new(6, "@you:matrix.test", "09:46", "It is a sibling View of the Timeline.", false),
+                Message::new(
+                    4,
+                    "@you:matrix.test",
+                    "09:44",
+                    "F1-F3 focus panes; Tab switches views.",
+                    false,
+                ),
+                Message::new(
+                    5,
+                    "@charlie:matrix.test",
+                    "09:45",
+                    "How will the composer behave?",
+                    false,
+                ),
+                Message::new(
+                    6,
+                    "@you:matrix.test",
+                    "09:46",
+                    "It is a sibling View of the Timeline.",
+                    false,
+                ),
             ],
             thread_messages: vec![
                 Message::new(
@@ -522,7 +564,7 @@ impl App {
                 self.pane = Pane::Inspector;
                 return;
             }
-             (KeyCode::Left, mods) if mods.contains(KeyModifiers::CONTROL) => {
+            (KeyCode::Left, mods) if mods.contains(KeyModifiers::CONTROL) => {
                 self.pane = match self.pane {
                     Pane::Navigation => Pane::Inspector,
                     Pane::Conversation => Pane::Navigation,

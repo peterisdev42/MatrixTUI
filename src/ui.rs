@@ -258,6 +258,7 @@ fn render_conversation(frame: &mut Frame, area: Rect, app: &App) {
             let time = message.timestamp;
             let padding = timeline_inner
                 .width
+                .saturating_sub(2)
                 .saturating_sub(name.chars().count() as u16)
                 .saturating_sub(time.chars().count() as u16) as usize;
             ListItem::new(vec![

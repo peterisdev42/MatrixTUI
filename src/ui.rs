@@ -293,9 +293,9 @@ fn render_conversation(frame: &mut Frame, area: Rect, app: &App) {
         let composer_inner = composer_block.inner(sections[1]);
         frame.render_widget(composer_block, sections[1]);
 
-        let selection = app.composer_selection.map(|anchor| {
-            anchor.min(app.composer_cursor)..anchor.max(app.composer_cursor)
-        });
+        let selection = app
+            .composer_selection
+            .map(|anchor| anchor.min(app.composer_cursor)..anchor.max(app.composer_cursor));
         let mut lines = Vec::new();
         let mut spans = Vec::new();
         let mut cursor_drawn = false;

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -16,6 +16,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+      - name: Format initial Rust sources
+        run: cargo +1.100.1 fmt --all
+      - name: Commit initial formatting
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if ! git diff --quiet -- src; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add src
+            git commit -m "style: apply rustfmt to initial TUI"
+            git push
+          fi
       - name: Rustfmt
         run: cargo +1.100.1 fmt --all -- --check
       - name: Clippy

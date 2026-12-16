@@ -1,4 +1,4 @@
-use crate::app::{App, ConversationView, InspectorView, MEMBERS, NavView, Pane, ROOMS, SPACES};
+use crate::app::{display_name, App, ConversationView, InspectorView, MEMBERS, NavView, Pane, ROOMS, SPACES};
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
@@ -250,18 +250,43 @@ fn render_conversation(frame: &mut Frame, area: Rect, app: &App) {
     let timeline_inner = timeline_block.inner(sections[0]);
     frame.render_widget(timeline_block, sections[0]);
 
-    let messages: Vec<String> = app
+    let messages: Vec<ListItem> = app
         .messages_in_view()
         .iter()
-        .map(|m| format!("{}  · {}\n{}", m.author, m.id, m.body))
+        .map(|message| {
+            let name = display_name(message.sender_id);
+            let time = message.timestamp;
+            let padding = timeline_inner
+                .width
+                .saturating_sub(name.chars().count() as u16)
+                .saturating_sub(time.chars().count() as u16) as usize;
+            ListItem::new(vec![
+                Line::from(vec![
+                    Span::styled(name, Style::default().add_modifier(Modifier::BOLD)),
+                    Span::raw(" ".repeat(padding)),
+                    Span::styled(time, Style::default().fg(MUTED)),
+                ]),
+                Line::from(format!("  {}", message.body)),
+                Line::raw(""),
+            ])
+        })
         .collect();
-    render_list(
-        frame,
-        timeline_inner,
-        messages,
-        app.timeline_cursor,
-        timeline_focused,
-    );
+    let timeline_list = List::new(messages)
+        .highlight_style(
+            Style::default()
+                .fg(if timeline_focused { ACCENT } else { MUTED })
+                .add_modifier(if timeline_focused {
+                    Modifier::BOLD
+                } else {
+                    Modifier::empty()
+                }),
+        )
+        .highlight_symbol(if timeline_focused { "▸ " } else { "  " });
+    let mut timeline_state = ListState::default();
+    if !timeline_list.is_empty() {
+        timeline_state.select(Some(app.timeline_cursor));
+    }
+    frame.render_stateful_widget(timeline_list, timeline_inner, &mut timeline_state);
 
     if show_composer {
         let composer_focused =

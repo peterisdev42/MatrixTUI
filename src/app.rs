@@ -723,14 +723,68 @@ mod tests {
     }
 
     #[test]
-    fn control_arrows_cycle_pane_focus() {
+    fn plain_arrows_cycle_panes_and_vertical_arrows_navigate_items() {
         let mut app = App::default();
-        app.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::CONTROL));
+        app.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE));
         assert_eq!(app.pane, Pane::Navigation);
-        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::CONTROL));
+        let before = app.nav_cursor[app.nav_index()];
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        assert_eq!(app.nav_cursor[app.nav_index()], before + 1);
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
         assert_eq!(app.pane, Pane::Conversation);
-        app.on_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL));
-        assert_eq!(app.pane, Pane::Inspector);
+    }
+
+    #[test]
+    fn tab_changes_panel_tabs_but_not_composer_visibility() {
+        let mut app = App::default();
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(app.composer_visible());
+        app.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        assert!(app.composer_visible());
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(!app.composer_visible());
+    }
+
+    #[test]
+    fn command_enter_sends_and_shift_enter_inserts_newline() {
+        let mut app = App::default();
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        app.insert_char('a');
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::SHIFT));
+        app.insert_char('b');
+        assert_eq!(app.composer.iter().collect::<String>(), "a\\nb");
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
+        assert!(!app.composer_visible());
+        assert_eq!(app.messages.last().unwrap().body, "a\\nb");
+    }
+
+    #[test]
+    fn shift_arrows_select_and_delete_text() {
+        let mut app = App::default();
+        app.open_composer();
+        for ch in "hello".chars() {
+            app.insert_char(ch);
+        }
+        app.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::SHIFT));
+        app.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::SHIFT));
+        assert_eq!(app.selection_range(), Some(3..5));
+        app.on_key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE));
+        assert_eq!(app.composer.iter().collect::<String>(), "hel");
+        assert_eq!(app.composer_cursor, 3);
+    }
+
+    #[test]
+    fn command_arrows_move_to_line_and_document_boundaries() {
+        let mut app = App::default();
+        app.open_composer();
+        app.composer = "abc\\ndef".chars().collect();
+        app.composer_cursor = app.composer.len();
+        app.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::CONTROL));
+        assert_eq!(app.composer_cursor, 4);
+        app.on_key(KeyEvent::new(KeyCode::Up, KeyModifiers::CONTROL));
+        assert_eq!(app.composer_cursor, 0);
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::CONTROL));
+        assert_eq!(app.composer_cursor, 7);
     }
 
     #[test]
@@ -740,13 +794,13 @@ mod tests {
     }
 
     #[test]
-    fn composer_visibility_is_derived() {
+    fn composer_visibility_tracks_explicit_open_state() {
         let mut app = App::default();
         assert!(!app.composer_visible());
-        app.conversation_view = ConversationView::Composer;
+        app.open_composer();
         assert!(app.composer_visible());
-        app.conversation_view = ConversationView::Timeline;
+        app.close_composer();
         app.insert_char('a');
-        assert!(app.composer_visible());
+        assert!(!app.composer_visible());
     }
 }

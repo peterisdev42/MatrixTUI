@@ -122,15 +122,44 @@ pub const MEMBERS: [&str; 5] = [
 #[derive(Clone)]
 pub struct Message {
     pub id: u64,
-    pub author: &'static str,
+    pub sender_id: &'static str,
+    pub timestamp: &'static str,
     pub body: String,
     pub thread: bool,
 }
+
+pub struct UserProfile {
+    pub user_id: &'static str,
+    pub display_name: &'static str,
+}
+
+pub const USERS: [UserProfile; 4] = [
+    UserProfile { user_id: "@alice:matrix.test", display_name: "Alice" },
+    UserProfile { user_id: "@bob:matrix.test", display_name: "Bob" },
+    UserProfile { user_id: "@charlie:matrix.test", display_name: "Charlie" },
+    UserProfile { user_id: "@you:matrix.test", display_name: "You" },
+];
+
+pub fn display_name(user_id: &str) -> &str {
+    USERS
+        .iter()
+        .find(|user| user.user_id == user_id)
+        .map(|user| user.display_name)
+        .unwrap_or(user_id)
+}
+
 impl Message {
-    fn new(id: u64, author: &'static str, body: &str, thread: bool) -> Self {
+    fn new(
+        id: u64,
+        sender_id: &'static str,
+        timestamp: &'static str,
+        body: &str,
+        thread: bool,
+    ) -> Self {
         Self {
             id,
-            author,
+            sender_id,
+            timestamp,
             body: body.to_owned(),
             thread,
         }
@@ -173,28 +202,31 @@ impl Default for App {
             active_room: 0,
             active_thread: None,
             messages: vec![
-                Message::new(1, "Alice", "Good morning, everyone!", false),
-                Message::new(2, "Bob", "The new Matrix TUI is looking good.", false),
+                Message::new(1, "@alice:matrix.test", "09:41", "Good morning, everyone!", false),
+                Message::new(2, "@bob:matrix.test", "09:42", "The new Matrix TUI is looking good.", false),
                 Message::new(
                     3,
-                    "Alice",
+                    "@alice:matrix.test",
+                    "09:43",
                     "Let's discuss the UI architecture and keyboard navigation.",
                     true,
                 ),
-                Message::new(4, "You", "F1-F3 focus panes; Tab switches views.", false),
-                Message::new(5, "Charlie", "How will the composer behave?", false),
-                Message::new(6, "You", "It is a sibling View of the Timeline.", false),
+                Message::new(4, "@you:matrix.test", "09:44", "F1-F3 focus panes; Tab switches views.", false),
+                Message::new(5, "@charlie:matrix.test", "09:45", "How will the composer behave?", false),
+                Message::new(6, "@you:matrix.test", "09:46", "It is a sibling View of the Timeline.", false),
             ],
             thread_messages: vec![
                 Message::new(
                     101,
-                    "Alice",
+                    "@alice:matrix.test",
+                    "09:47",
                     "Ratatui Block can render the fieldset legend.",
                     false,
                 ),
                 Message::new(
                     102,
-                    "Bob",
+                    "@bob:matrix.test",
+                    "09:48",
                     "Use a middle dot between name and shortcut.",
                     false,
                 ),
@@ -402,7 +434,7 @@ impl App {
         if let Some((id, author)) = self
             .messages_in_view()
             .get(self.timeline_cursor)
-            .map(|message| (message.id, message.author))
+            .map(|message| (message.id, display_name(message.sender_id)))
         {
             self.replying_to = Some(id);
             self.pane = Pane::Conversation;
@@ -418,7 +450,8 @@ impl App {
         }
         let msg = Message {
             id: self.next_id,
-            author: "You",
+            sender_id: "@you:matrix.test",
+            timestamp: "now",
             body: text,
             thread: false,
         };
@@ -489,16 +522,16 @@ impl App {
                 self.pane = Pane::Inspector;
                 return;
             }
-            (KeyCode::Char('1'), mods) if mods.contains(KeyModifiers::CONTROL) => {
-                self.pane = Pane::Navigation;
+             (KeyCode::Left, mods) if mods.contains(KeyModifiers::CONTROL) => {
+                self.pane = match self.pane {
+                    Pane::Navigation => Pane::Inspector,
+                    Pane::Conversation => Pane::Navigation,
+                    Pane::Inspector => Pane::Conversation,
+                };
                 return;
             }
-            (KeyCode::Char('2'), mods) if mods.contains(KeyModifiers::CONTROL) => {
-                self.pane = Pane::Conversation;
-                return;
-            }
-            (KeyCode::Char('3'), mods) if mods.contains(KeyModifiers::CONTROL) => {
-                self.pane = Pane::Inspector;
+            (KeyCode::Right, mods) if mods.contains(KeyModifiers::CONTROL) => {
+                self.pane = self.pane.next();
                 return;
             }
             (KeyCode::Char('o'), mods) if mods.contains(KeyModifiers::CONTROL) => {
@@ -570,14 +603,20 @@ mod tests {
     }
 
     #[test]
-    fn control_number_shortcuts_focus_each_pane() {
+    fn control_arrows_cycle_pane_focus() {
         let mut app = App::default();
-        app.on_key(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::CONTROL));
+        app.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::CONTROL));
         assert_eq!(app.pane, Pane::Navigation);
-        app.on_key(KeyEvent::new(KeyCode::Char('3'), KeyModifiers::CONTROL));
-        assert_eq!(app.pane, Pane::Inspector);
-        app.on_key(KeyEvent::new(KeyCode::Char('2'), KeyModifiers::CONTROL));
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::CONTROL));
         assert_eq!(app.pane, Pane::Conversation);
+        app.on_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL));
+        assert_eq!(app.pane, Pane::Inspector);
+    }
+
+    #[test]
+    fn sender_ids_resolve_to_display_names() {
+        assert_eq!(display_name("@alice:matrix.test"), "Alice");
+        assert_eq!(display_name("@unknown:matrix.test"), "@unknown:matrix.test");
     }
 
     #[test]

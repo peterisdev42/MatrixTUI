@@ -6,7 +6,7 @@ use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, List, ListItem, ListState, Paragraph, Wrap},
+    widgets::{Block, Borders, HighlightSpacing, List, ListItem, ListState, Paragraph, Wrap},
 };
 
 const ACCENT: Color = Color::Rgb(134, 185, 255);
@@ -94,28 +94,36 @@ fn pane(frame: &mut Frame, area: Rect, name: &str, id: u8, focused: bool) -> Rec
     inner
 }
 
+fn three_panel_widths(width: u16) -> [u16; 3] {
+    let available = width.saturating_sub(2);
+    let side = (u32::from(available) * 28 / 100) as u16;
+    [side, available - side * 2, side]
+}
+
+fn two_panel_widths(width: u16) -> [u16; 2] {
+    let available = width.saturating_sub(1);
+    let left = (u32::from(available) * 40 / 100) as u16;
+    [left, available - left]
+}
+
 fn render_panels(frame: &mut Frame, area: Rect, app: &App) {
     match mode(area.width) {
         LayoutMode::Three => {
-            let widths = [27, area.width.saturating_sub(27 + 29 + 2), 29];
+            let widths = three_panel_widths(area.width);
             if widths[1] < 1 {
                 return;
             }
             let left = Rect::new(area.x, area.y, widths[0], area.height);
-            let center = Rect::new(area.x + 28, area.y, widths[1], area.height);
+            let center = Rect::new(area.x + widths[0] + 1, area.y, widths[1], area.height);
             let right = Rect::new(center.x + center.width + 1, area.y, widths[2], area.height);
             render_navigation(frame, left, app);
             render_conversation(frame, center, app);
             render_inspector(frame, right, app);
         }
         LayoutMode::Two => {
-            let left = Rect::new(area.x, area.y, 27, area.height);
-            let right = Rect::new(
-                area.x + 28,
-                area.y,
-                area.width.saturating_sub(28),
-                area.height,
-            );
+            let widths = two_panel_widths(area.width);
+            let left = Rect::new(area.x, area.y, widths[0], area.height);
+            let right = Rect::new(area.x + widths[0] + 1, area.y, widths[1], area.height);
             render_navigation(frame, left, app);
             if app.pane == Pane::Inspector {
                 render_inspector(frame, right, app);
@@ -165,15 +173,7 @@ fn render_list(frame: &mut Frame, area: Rect, values: Vec<String>, selected: usi
     }
     let items: Vec<ListItem> = values.into_iter().map(ListItem::new).collect();
     let list = List::new(items)
-        .highlight_style(
-            Style::default()
-                .fg(if focused { ACCENT } else { MUTED })
-                .add_modifier(if focused {
-                    Modifier::BOLD | Modifier::UNDERLINED
-                } else {
-                    Modifier::empty()
-                }),
-        )
+        .highlight_spacing(HighlightSpacing::Always)
         .highlight_symbol(if focused { "▸ " } else { "  " });
     let mut state = ListState::default();
     if !list.is_empty() {
@@ -267,15 +267,7 @@ fn render_conversation(frame: &mut Frame, area: Rect, app: &App) {
         })
         .collect();
     let timeline_list = List::new(messages)
-        .highlight_style(
-            Style::default()
-                .fg(if timeline_focused { ACCENT } else { MUTED })
-                .add_modifier(if timeline_focused {
-                    Modifier::BOLD
-                } else {
-                    Modifier::empty()
-                }),
-        )
+        .highlight_spacing(HighlightSpacing::Always)
         .highlight_symbol(if timeline_focused { "▸ " } else { "  " });
     let mut timeline_state = ListState::default();
     if !timeline_list.is_empty() {
@@ -335,6 +327,29 @@ fn render_conversation(frame: &mut Frame, area: Rect, app: &App) {
     }
 }
 
+fn member_row(name: &str, role: Option<&str>, width: usize) -> String {
+    let Some(role) = role else {
+        return name.to_owned();
+    };
+    let role_width = Line::raw(role).width();
+    if width <= role_width + 1 {
+        return name.to_owned();
+    }
+    let name_limit = width - role_width - 1;
+    let mut label = String::new();
+    let mut label_width = 0;
+    for ch in name.chars() {
+        let ch_width = Span::raw(ch.to_string()).width();
+        if label_width + ch_width > name_limit {
+            break;
+        }
+        label.push(ch);
+        label_width += ch_width;
+    }
+    let padding = width - role_width - label_width;
+    format!("{label}{}{role}", " ".repeat(padding))
+}
+
 fn render_inspector(frame: &mut Frame, area: Rect, app: &App) {
     let inner = pane(frame, area, "Inspector", 3, app.pane == Pane::Inspector);
     let names = [
@@ -361,7 +376,12 @@ fn render_inspector(frame: &mut Frame, area: Rect, app: &App) {
             ),
             "Room version\n12".into(),
         ],
-        InspectorView::Members => MEMBERS.iter().map(|s| s.to_string()).collect(),
+        InspectorView::Members => MEMBERS
+            .iter()
+            .map(|&(name, role)| {
+                member_row(name, role, usize::from(content.width.saturating_sub(2)))
+            })
+            .collect(),
         InspectorView::Pinned => {
             if app.has_threads() {
                 vec!["UI architecture discussion".into()]
@@ -397,6 +417,26 @@ fn render_hints(frame: &mut Frame, area: Rect, app: &App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn panel_widths_scale_with_terminal_size() {
+        assert_eq!(three_panel_widths(120), [33, 52, 33]);
+        assert_eq!(three_panel_widths(200), [55, 88, 55]);
+        assert_eq!(two_panel_widths(80), [31, 48]);
+        assert_eq!(two_panel_widths(119), [47, 71]);
+    }
+
+    #[test]
+    fn members_align_roles_and_omit_default_role() {
+        assert_eq!(member_row("Alice", Some("Admin"), 20), "Alice          Admin");
+        assert_eq!(
+            member_row("Bob", Some("Moderator"), 20),
+            "Bob        Moderator"
+        );
+        assert_eq!(member_row("Charlie", None, 20), "Charlie");
+        assert_eq!(member_row("用户", Some("Admin"), 12), "用户   Admin");
+        assert_eq!(member_row("Long Name", Some("Admin"), 10), "Long Admin");
+    }
+
     #[test]
     fn responsive_modes() {
         assert_eq!(mode(119), LayoutMode::Two);

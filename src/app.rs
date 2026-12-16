@@ -111,12 +111,12 @@ pub const ROOMS: [Room; 6] = [
     },
 ];
 pub const SPACES: [&str; 2] = ["WeMatrix", "Open Source"];
-pub const MEMBERS: [&str; 5] = [
-    "Alice · Admin",
-    "Bob · Moderator",
-    "Charlie · Member",
-    "You · Member",
-    "Emma · Member",
+pub const MEMBERS: [(&str, Option<&str>); 5] = [
+    ("Alice", Some("Admin")),
+    ("Bob", Some("Moderator")),
+    ("Charlie", None),
+    ("You", None),
+    ("Emma", None),
 ];
 
 #[derive(Clone)]

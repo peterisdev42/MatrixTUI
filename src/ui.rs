@@ -1,3 +1,4 @@
+use crate::app::{App, ConversationView, InspectorView, MEMBERS, NavView, Pane, ROOMS, SPACES};
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
@@ -5,7 +6,6 @@ use ratatui::{
     text::{Line, Span},
     widgets::{Block, Borders, List, ListItem, ListState, Paragraph, Wrap},
 };
-use crate::app::{App, ConversationView, InspectorView, NavView, Pane, MEMBERS, ROOMS, SPACES};
 
 const BG: Color = Color::Rgb(17, 21, 27);
 const ACCENT: Color = Color::Rgb(134, 185, 255);
@@ -13,21 +13,35 @@ const MUTED: Color = Color::Rgb(130, 146, 165);
 const SELECTED: Color = Color::Rgb(38, 59, 83);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LayoutMode { Three, Two, One }
+pub enum LayoutMode {
+    Three,
+    Two,
+    One,
+}
 
 pub fn mode(width: u16) -> LayoutMode {
-    if width >= 120 { LayoutMode::Three }
-    else if width >= 80 { LayoutMode::Two }
-    else { LayoutMode::One }
+    if width >= 120 {
+        LayoutMode::Three
+    } else if width >= 80 {
+        LayoutMode::Two
+    } else {
+        LayoutMode::One
+    }
 }
 
 pub fn render(frame: &mut Frame, app: &App) {
     let outer = frame.area();
     frame.render_widget(Block::default().style(Style::default().bg(BG)), outer);
-    if outer.height < 4 || outer.width < 15 { return; }
+    if outer.height < 4 || outer.width < 15 {
+        return;
+    }
     let rows = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([Constraint::Length(1), Constraint::Min(1), Constraint::Length(1)])
+        .constraints([
+            Constraint::Length(1),
+            Constraint::Min(1),
+            Constraint::Length(1),
+        ])
         .split(outer);
     render_menu(frame, rows[0], app);
     render_panels(frame, rows[1], app);
@@ -36,26 +50,51 @@ pub fn render(frame: &mut Frame, app: &App) {
 
 fn render_menu(frame: &mut Frame, area: Rect, app: &App) {
     let right_width = area.width.min(26);
-    let regions = Layout::default().direction(Direction::Horizontal)
-        .constraints([Constraint::Min(0), Constraint::Length(right_width)]).split(area);
+    let regions = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Min(0), Constraint::Length(right_width)])
+        .split(area);
     let name = if app.pane == Pane::Conversation {
         let room = app.room();
         Line::from(vec![
-            Span::styled(if room.encrypted { " 🔒 " } else { " " }, Style::default().fg(ACCENT)),
+            Span::styled(
+                if room.encrypted { " 🔒 " } else { " " },
+                Style::default().fg(ACCENT),
+            ),
             Span::styled(room.name, Style::default().add_modifier(Modifier::BOLD)),
-            Span::raw(if app.active_thread.is_some() { "  · Thread" } else { "" }),
+            Span::raw(if app.active_thread.is_some() {
+                "  · Thread"
+            } else {
+                ""
+            }),
         ])
-    } else { Line::raw("") };
-    frame.render_widget(Paragraph::new(name).style(Style::default().bg(Color::Rgb(33, 43, 56))), regions[0]);
+    } else {
+        Line::raw("")
+    };
     frame.render_widget(
-        Paragraph::new("● Online  Verified  Mock").alignment(ratatui::layout::Alignment::Right)
-            .style(Style::default().fg(Color::Rgb(155, 200, 174)).bg(Color::Rgb(33, 43, 56))),
-        regions[1]);
+        Paragraph::new(name).style(Style::default().bg(Color::Rgb(33, 43, 56))),
+        regions[0],
+    );
+    frame.render_widget(
+        Paragraph::new("● Online  Verified  Mock")
+            .alignment(ratatui::layout::Alignment::Right)
+            .style(
+                Style::default()
+                    .fg(Color::Rgb(155, 200, 174))
+                    .bg(Color::Rgb(33, 43, 56)),
+            ),
+        regions[1],
+    );
 }
 
 fn pane(frame: &mut Frame, area: Rect, name: &str, id: u8, focused: bool) -> Rect {
-    let border = if focused { ACCENT } else { Color::Rgb(68, 82, 98) };
-    let block = Block::default().borders(Borders::ALL)
+    let border = if focused {
+        ACCENT
+    } else {
+        Color::Rgb(68, 82, 98)
+    };
+    let block = Block::default()
+        .borders(Borders::ALL)
         .title(format!(" {name} · F{id} "))
         .border_style(Style::default().fg(border));
     let inner = block.inner(area);
@@ -67,7 +106,9 @@ fn render_panels(frame: &mut Frame, area: Rect, app: &App) {
     match mode(area.width) {
         LayoutMode::Three => {
             let widths = [27, area.width.saturating_sub(27 + 29 + 2), 29];
-            if widths[1] < 1 { return; }
+            if widths[1] < 1 {
+                return;
+            }
             let left = Rect::new(area.x, area.y, widths[0], area.height);
             let center = Rect::new(area.x + 28, area.y, widths[1], area.height);
             let right = Rect::new(center.x + center.width + 1, area.y, widths[2], area.height);
@@ -77,10 +118,18 @@ fn render_panels(frame: &mut Frame, area: Rect, app: &App) {
         }
         LayoutMode::Two => {
             let left = Rect::new(area.x, area.y, 27, area.height);
-            let right = Rect::new(area.x + 28, area.y, area.width.saturating_sub(28), area.height);
+            let right = Rect::new(
+                area.x + 28,
+                area.y,
+                area.width.saturating_sub(28),
+                area.height,
+            );
             render_navigation(frame, left, app);
-            if app.pane == Pane::Inspector { render_inspector(frame, right, app); }
-            else { render_conversation(frame, right, app); }
+            if app.pane == Pane::Inspector {
+                render_inspector(frame, right, app);
+            } else {
+                render_conversation(frame, right, app);
+            }
         }
         LayoutMode::One => match app.pane {
             Pane::Navigation => render_navigation(frame, area, app),
@@ -91,106 +140,212 @@ fn render_panels(frame: &mut Frame, area: Rect, app: &App) {
 }
 
 fn tabs<'a>(frame: &mut Frame, area: Rect, labels: impl Iterator<Item = (&'a str, bool)>) -> Rect {
-    if area.height == 0 { return area; }
+    if area.height == 0 {
+        return area;
+    }
     let mut spans = Vec::new();
     for (label, active) in labels {
-        spans.push(Span::styled(format!(" {label} "), Style::default().fg(if active { ACCENT } else { MUTED }).add_modifier(if active { Modifier::BOLD } else { Modifier::empty() })));
+        spans.push(Span::styled(
+            format!(" {label} "),
+            Style::default()
+                .fg(if active { ACCENT } else { MUTED })
+                .add_modifier(if active {
+                    Modifier::BOLD
+                } else {
+                    Modifier::empty()
+                }),
+        ));
     }
-    frame.render_widget(Paragraph::new(Line::from(spans)), Rect { height: 1, ..area });
-    Rect { y: area.y + 1, height: area.height.saturating_sub(1), ..area }
+    frame.render_widget(
+        Paragraph::new(Line::from(spans)),
+        Rect { height: 1, ..area },
+    );
+    Rect {
+        y: area.y + 1,
+        height: area.height.saturating_sub(1),
+        ..area
+    }
 }
 
 fn render_list(frame: &mut Frame, area: Rect, values: Vec<String>, selected: usize, focused: bool) {
-    if area.width == 0 || area.height == 0 { return; }
+    if area.width == 0 || area.height == 0 {
+        return;
+    }
     let items: Vec<ListItem> = values.into_iter().map(ListItem::new).collect();
     let list = List::new(items)
-        .highlight_style(Style::default().bg(if focused { SELECTED } else { BG }).fg(if focused { Color::White } else { MUTED }))
+        .highlight_style(
+            Style::default()
+                .bg(if focused { SELECTED } else { BG })
+                .fg(if focused { Color::White } else { MUTED }),
+        )
         .highlight_symbol(if focused { "▸ " } else { "  " });
     let mut state = ListState::default();
-    if !list.is_empty() { state.select(Some(selected)); }
+    if !list.is_empty() {
+        state.select(Some(selected));
+    }
     frame.render_stateful_widget(list, area, &mut state);
 }
 
 fn render_navigation(frame: &mut Frame, area: Rect, app: &App) {
     let inner = pane(frame, area, "Navigation", 1, app.pane == Pane::Navigation);
-    let content = tabs(frame, inner, app.nav_views().iter().map(|v| (v.title(), *v == app.nav_view)));
+    let content = tabs(
+        frame,
+        inner,
+        app.nav_views()
+            .iter()
+            .map(|v| (v.title(), *v == app.nav_view)),
+    );
     let data = match app.nav_view {
         NavView::Spaces => SPACES.iter().map(|s| format!("◇ {s}")).collect(),
         NavView::Rooms => {
             let mut result = Vec::new();
-            if app.room_filter.is_some() { result.push("← All Rooms".to_owned()); }
+            if app.room_filter.is_some() {
+                result.push("← All Rooms".to_owned());
+            }
             for index in app.visible_rooms() {
                 let room = ROOMS[index];
-                result.push(format!("{} # {}", if index == app.active_room { "●" } else { " " }, room.name));
+                result.push(format!(
+                    "{} # {}",
+                    if index == app.active_room { "●" } else { " " },
+                    room.name
+                ));
             }
             result
         }
         NavView::Threads => {
-            if app.has_threads() { vec!["↳ UI architecture".to_owned()] }
-            else { Vec::new() }
+            if app.has_threads() {
+                vec!["↳ UI architecture".to_owned()]
+            } else {
+                Vec::new()
+            }
         }
     };
-    render_list(frame, content, data, app.nav_cursor[app.nav_index()], app.pane == Pane::Navigation);
+    render_list(
+        frame,
+        content,
+        data,
+        app.nav_cursor[app.nav_index()],
+        app.pane == Pane::Navigation,
+    );
 }
 
 fn render_conversation(frame: &mut Frame, area: Rect, app: &App) {
-    let inner = pane(frame, area, "Conversation", 2, app.pane == Pane::Conversation);
+    let inner = pane(
+        frame,
+        area,
+        "Conversation",
+        2,
+        app.pane == Pane::Conversation,
+    );
     let show_composer = app.composer_visible() && inner.height >= 6;
     let chunks = if show_composer {
-        Layout::default().direction(Direction::Vertical)
-            .constraints([Constraint::Min(1), Constraint::Length(4)]).split(inner)
+        Layout::default()
+            .direction(Direction::Vertical)
+            .constraints([Constraint::Min(1), Constraint::Length(4)])
+            .split(inner)
     } else {
-        Layout::default().direction(Direction::Vertical)
-            .constraints([Constraint::Min(1), Constraint::Length(0)]).split(inner)
+        Layout::default()
+            .direction(Direction::Vertical)
+            .constraints([Constraint::Min(1), Constraint::Length(0)])
+            .split(inner)
     };
-    let messages: Vec<String> = app.messages_in_view().iter().map(|m| {
-        format!("{}  · {}\n{}", m.author, m.id, m.body)
-    }).collect();
-    render_list(frame, chunks[0], messages, app.timeline_cursor,
-        app.pane == Pane::Conversation && app.conversation_view == ConversationView::Timeline);
+    let messages: Vec<String> = app
+        .messages_in_view()
+        .iter()
+        .map(|m| format!("{}  · {}\n{}", m.author, m.id, m.body))
+        .collect();
+    render_list(
+        frame,
+        chunks[0],
+        messages,
+        app.timeline_cursor,
+        app.pane == Pane::Conversation && app.conversation_view == ConversationView::Timeline,
+    );
     if show_composer {
-        let focused = app.pane == Pane::Conversation && app.conversation_view == ConversationView::Composer;
-        let composer_block = Block::default().borders(Borders::ALL)
+        let focused =
+            app.pane == Pane::Conversation && app.conversation_view == ConversationView::Composer;
+        let composer_block = Block::default()
+            .borders(Borders::ALL)
             .title(" Composer ")
             .border_style(Style::default().fg(if focused { ACCENT } else { MUTED }));
-        let text: String = if app.composer.is_empty() { "Write a message…".to_owned() }
-        else {
+        let text: String = if app.composer.is_empty() {
+            "Write a message…".to_owned()
+        } else {
             let mut chars = app.composer.clone();
-            if focused { chars.insert(app.composer_cursor, '│'); }
+            if focused {
+                chars.insert(app.composer_cursor, '│');
+            }
             chars.into_iter().collect()
         };
         let area = chunks[1];
-        frame.render_widget(Paragraph::new(text).block(composer_block).wrap(Wrap { trim: false }), area);
+        frame.render_widget(
+            Paragraph::new(text)
+                .block(composer_block)
+                .wrap(Wrap { trim: false }),
+            area,
+        );
     }
 }
 
 fn render_inspector(frame: &mut Frame, area: Rect, app: &App) {
     let inner = pane(frame, area, "Inspector", 3, app.pane == Pane::Inspector);
-    let names = [InspectorView::Details, InspectorView::Members, InspectorView::Pinned];
-    let content = tabs(frame, inner, names.iter().map(|v| (v.title(), *v == app.inspector_view)));
+    let names = [
+        InspectorView::Details,
+        InspectorView::Members,
+        InspectorView::Pinned,
+    ];
+    let content = tabs(
+        frame,
+        inner,
+        names.iter().map(|v| (v.title(), *v == app.inspector_view)),
+    );
     let values: Vec<String> = match app.inspector_view {
         InspectorView::Details => vec![
             format!("Room\n{}", app.room().name),
             format!("Topic\n{}", app.room().topic),
-            format!("Encryption\n{}", if app.room().encrypted { "Enabled" } else { "Disabled" }),
+            format!(
+                "Encryption\n{}",
+                if app.room().encrypted {
+                    "Enabled"
+                } else {
+                    "Disabled"
+                }
+            ),
             "Room version\n12".into(),
         ],
         InspectorView::Members => MEMBERS.iter().map(|s| s.to_string()).collect(),
-        InspectorView::Pinned => if app.has_threads() { vec!["UI architecture discussion".into()] } else { vec![] },
+        InspectorView::Pinned => {
+            if app.has_threads() {
+                vec!["UI architecture discussion".into()]
+            } else {
+                vec![]
+            }
+        }
     };
-    render_list(frame, content, values, app.inspector_cursor[app.inspector_index()], app.pane == Pane::Inspector);
+    render_list(
+        frame,
+        content,
+        values,
+        app.inspector_cursor[app.inspector_index()],
+        app.pane == Pane::Inspector,
+    );
 }
 
 fn render_hints(frame: &mut Frame, area: Rect, app: &App) {
     let hint = match app.pane {
         Pane::Navigation => " ↑↓ Select   ←→ / PgUp/PgDn Page   Home/End   Enter Open",
-        Pane::Conversation if app.conversation_view == ConversationView::Composer =>
-            " Enter Send   Shift+Enter / Ctrl+J Newline   Esc Timeline",
+        Pane::Conversation if app.conversation_view == ConversationView::Composer => {
+            " Enter Send   Shift+Enter / Ctrl+J Newline   Esc Timeline"
+        }
         Pane::Conversation => " ↑↓ Select   ←→ / PgUp/PgDn Page   Enter Open   R Reply   Esc Back",
         Pane::Inspector => " ↑↓ Select   ←→ / PgUp/PgDn Page   Enter Details",
     };
     frame.render_widget(
-        Paragraph::new(hint).style(Style::default().fg(Color::Rgb(203, 213, 225)).bg(Color::Rgb(33, 43, 56))),
+        Paragraph::new(hint).style(
+            Style::default()
+                .fg(Color::Rgb(203, 213, 225))
+                .bg(Color::Rgb(33, 43, 56)),
+        ),
         area,
     );
 }

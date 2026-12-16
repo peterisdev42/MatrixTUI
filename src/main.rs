@@ -4,8 +4,8 @@ mod ui;
 use std::io;
 use std::time::Duration;
 
-use crossterm::event::{self, Event, KeyEventKind};
 use app::App;
+use crossterm::event::{self, Event, KeyEventKind};
 
 fn main() -> io::Result<()> {
     ratatui::run(|mut terminal| {

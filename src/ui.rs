@@ -53,23 +53,22 @@ fn render_menu(frame: &mut Frame, area: Rect, app: &App) {
         .direction(Direction::Horizontal)
         .constraints([Constraint::Min(0), Constraint::Length(right_width)])
         .split(area);
-    let name = if app.pane == Pane::Conversation {
-        let room = app.room();
-        Line::from(vec![
-            Span::styled(
-                if room.encrypted { " 🔒 " } else { " " },
-                Style::default().fg(ACCENT),
-            ),
-            Span::styled(room.name, Style::default().add_modifier(Modifier::BOLD)),
-            Span::raw(if app.active_thread.is_some() {
-                "  · Thread"
-            } else {
-                ""
-            }),
-        ])
-    } else {
-        Line::raw("")
-    };
+    let room = app.room();
+    let name = Line::from(vec![
+        Span::styled(
+            format!("#{} ", room.name),
+            Style::default().add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            if room.encrypted { "🔒 E2EE" } else { "○ E2EE Off" },
+            Style::default().fg(if room.encrypted { Color::Rgb(155, 200, 174) } else { MUTED }),
+        ),
+        Span::raw(if app.active_thread.is_some() {
+            "  · Thread"
+        } else {
+            ""
+        }),
+    ]);
     frame.render_widget(Paragraph::new(name), regions[0]);
     frame.render_widget(
         Paragraph::new("● Online  Verified  Mock")
@@ -244,7 +243,7 @@ fn render_conversation(frame: &mut Frame, area: Rect, app: &App) {
     let timeline_block = Block::default()
         .borders(Borders::ALL)
         .title(" Conversation · F2 ")
-        .border_style(Style::default().fg(if timeline_focused || !show_composer {
+        .border_style(Style::default().fg(if timeline_focused {
             ACCENT
         } else {
             MUTED

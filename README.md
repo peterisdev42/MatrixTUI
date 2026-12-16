@@ -26,7 +26,7 @@ Press **Ctrl+C** to exit, or **Q** when not editing.
 | Key | Behavior |
 | --- | --- |
 | F1 / F2 / F3 | Focus Navigation / Conversation / Inspector |
-| Ctrl+1 / Ctrl+2 / Ctrl+3 | Focus Navigation / Conversation / Inspector (fallback for function keys) |
+| Ctrl+← / Ctrl+→ | Move focus to previous / next pane (terminal-dependent fallback) |
 | Ctrl+O | Cycle focused pane |
 | Tab / Shift+Tab | Cycle views within focused pane |
 | ↑ / ↓ | Move through list items |
@@ -38,7 +38,7 @@ Press **Ctrl+C** to exit, or **Q** when not editing.
 | Esc (Thread) | Return to room Timeline |
 | Shift+Enter or Ctrl+J (Composer) | Insert newline (subject to terminal support) |
 
-The pane titles use **Navigation · F1**, **Conversation · F2** and **Inspector · F3** in the top border. F1–F3 are the primary bindings. Ctrl+1–Ctrl+3 provide direct fallback focus shortcuts; Ctrl+O cycles through panes.
+The pane titles use **Navigation · F1**, **Conversation · F2** and **Inspector · F3** in the top border. F1–F3 are the primary bindings. Ctrl+← / Ctrl+→ and Ctrl+O provide fallback pane switching. Ctrl+number shortcuts are intentionally not used because many terminal keyboard protocols do not report them reliably.
 
 ### Layout
 
@@ -52,7 +52,8 @@ Pane widths use terminal **character columns**, not percentages. The top menu-in
 
 - Navigation: Spaces, Rooms, and a contextual Threads tab if the current room has threads.
 - Selecting a Space opens Rooms filtered to that space; **← All Rooms** clears the filter.
-- Conversation: Timeline and Composer are sibling views; Tab switches between them. The Composer is hidden when not focused and empty.
+- Conversation: Timeline and Composer are sibling views; Tab switches between them. The Composer is hidden when Timeline is focused and appears below it when Composer is focused.
+- Timeline messages show the mapped display name on the left, message time on the right, and body on the following line. Mock Matrix sender IDs are resolved through the local `USERS` profile table; a live client should populate this mapping from room member/profile state.
 - Inspector: Details, Members and Pinned.
 
 The MenuBar currently contains only the E2EE indicator (for mock encrypted rooms), the room name when Conversation is focused, and right-aligned global status. No dropdown menus are implemented.

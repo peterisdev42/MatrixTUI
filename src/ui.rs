@@ -257,21 +257,13 @@ fn render_conversation(frame: &mut Frame, area: Rect, app: &App) {
         .iter()
         .map(|message| {
             let name = display_name(message.sender_id);
-            let time = message.timestamp;
-            let padding = timeline_inner
-                .width
-                .saturating_sub(2)
-                .saturating_sub(name.chars().count() as u16)
-                .saturating_sub(time.chars().count() as u16) as usize;
-            ListItem::new(vec![
-                Line::from(vec![
-                    Span::styled(name, Style::default().add_modifier(Modifier::BOLD)),
-                    Span::raw(" ".repeat(padding)),
-                    Span::styled(time, Style::default().fg(MUTED)),
-                ]),
-                Line::from(format!("  {}", message.body)),
-                Line::raw(""),
-            ])
+            ListItem::new(Line::from(vec![
+                Span::styled(
+                    format!("[{}][{}]: ", message.timestamp, name),
+                    Style::default().add_modifier(Modifier::BOLD),
+                ),
+                Span::raw(message.body.clone()),
+            ]))
         })
         .collect();
     let timeline_list = List::new(messages)
@@ -301,17 +293,43 @@ fn render_conversation(frame: &mut Frame, area: Rect, app: &App) {
         let composer_inner = composer_block.inner(sections[1]);
         frame.render_widget(composer_block, sections[1]);
 
-        let mut chars = app.composer.clone();
-        if composer_focused {
-            chars.insert(app.composer_cursor.min(chars.len()), '│');
+        let selection = app.composer_selection.map(|anchor| {
+            anchor.min(app.composer_cursor)..anchor.max(app.composer_cursor)
+        });
+        let mut lines = Vec::new();
+        let mut spans = Vec::new();
+        let mut cursor_drawn = false;
+        for (index, ch) in app.composer.iter().enumerate() {
+            if composer_focused && index == app.composer_cursor {
+                spans.push(Span::styled("│", Style::default().fg(ACCENT)));
+                cursor_drawn = true;
+            }
+            let selected = selection
+                .as_ref()
+                .is_some_and(|range| range.contains(&index));
+            let style = if selected {
+                Style::default().add_modifier(Modifier::REVERSED)
+            } else {
+                Style::default()
+            };
+            if *ch == '\\n' {
+                lines.push(Line::from(std::mem::take(&mut spans)));
+            } else {
+                spans.push(Span::styled(ch.to_string(), style));
+            }
         }
-        let text = if chars.is_empty() {
-            "Write a message…".to_owned()
-        } else {
-            chars.into_iter().collect()
-        };
+        if composer_focused && !cursor_drawn {
+            spans.push(Span::styled("│", Style::default().fg(ACCENT)));
+        }
+        lines.push(Line::from(spans));
+        if app.composer.is_empty() {
+            lines = vec![Line::from(Span::styled(
+                "Write a message…",
+                Style::default().fg(MUTED),
+            ))];
+        }
         frame.render_widget(
-            Paragraph::new(text).wrap(Wrap { trim: false }),
+            Paragraph::new(lines).wrap(Wrap { trim: false }),
             composer_inner,
         );
     }
@@ -363,12 +381,12 @@ fn render_inspector(frame: &mut Frame, area: Rect, app: &App) {
 
 fn render_hints(frame: &mut Frame, area: Rect, app: &App) {
     let hint = match app.pane {
-        Pane::Navigation => " ↑↓ Select   ←→ / PgUp/PgDn Page   Home/End   Enter Open",
+        Pane::Navigation => " ←→ Panel   ↑↓ Navigate   Tab Switch tab   Enter Open",
         Pane::Conversation if app.conversation_view == ConversationView::Composer => {
-            " Enter Send   Shift+Enter / Ctrl+J Newline   Esc Timeline"
+            " Enter Close   Cmd/Ctrl+Enter Send   Shift+Enter Newline   Shift+Arrow Select"
         }
-        Pane::Conversation => " ↑↓ Select   ←→ / PgUp/PgDn Page   Enter Open   R Reply   Esc Back",
-        Pane::Inspector => " ↑↓ Select   ←→ / PgUp/PgDn Page   Enter Details",
+        Pane::Conversation => " ←→ Panel   ↑↓ Messages   Enter Compose   Tab (no Timeline tabs)",
+        Pane::Inspector => " ←→ Panel   ↑↓ Navigate   Tab Switch tab   Enter Details",
     };
     frame.render_widget(
         Paragraph::new(hint).style(Style::default().fg(Color::Rgb(203, 213, 225))),

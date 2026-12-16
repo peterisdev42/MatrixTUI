@@ -1,0 +1,26 @@
+name: Rust CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+      - name: Rustfmt
+        run: cargo +1.100.1 fmt --all -- --check
+      - name: Clippy
+        run: cargo +1.100.1 clippy --all-targets -- -D warnings
+      - name: Tests
+        run: cargo +1.100.1 test --all-targets
+      - name: Release build
+        run: cargo +1.100.1 build --release

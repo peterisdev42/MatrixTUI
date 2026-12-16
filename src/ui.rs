@@ -312,7 +312,7 @@ fn render_conversation(frame: &mut Frame, area: Rect, app: &App) {
             } else {
                 Style::default()
             };
-            if *ch == '\\n' {
+            if *ch == '\n' {
                 lines.push(Line::from(std::mem::take(&mut spans)));
             } else {
                 spans.push(Span::styled(ch.to_string(), style));

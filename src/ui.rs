@@ -72,11 +72,7 @@ fn render_menu(frame: &mut Frame, area: Rect, app: &App) {
     frame.render_widget(
         Paragraph::new("● Online  Verified  Mock")
             .alignment(ratatui::layout::Alignment::Right)
-            .style(
-                Style::default()
-                    .fg(Color::Rgb(155, 200, 174))
-                    
-            ),
+            .style(Style::default().fg(Color::Rgb(155, 200, 174))),
         regions[1],
     );
 }

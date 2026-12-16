@@ -8,13 +8,6 @@ pub enum Pane {
 }
 
 impl Pane {
-    pub fn number(self) -> u8 {
-        match self {
-            Self::Navigation => 1,
-            Self::Conversation => 2,
-            Self::Inspector => 3,
-        }
-    }
     pub fn next(self) -> Self {
         match self {
             Self::Navigation => Self::Conversation,
@@ -370,7 +363,7 @@ impl App {
                         self.active_room = *room_index;
                         self.active_thread = None;
                         self.timeline_cursor = 0;
-                        self.status = format!("Opened #{}", self.room().name);
+                        self.status = format!("Opened #{} ({})", self.room().name, self.room().id);
                     }
                     if !self.has_threads() && self.nav_view == NavView::Threads {
                         self.nav_view = NavView::Rooms;
@@ -543,9 +536,11 @@ mod tests {
     use super::*;
     #[test]
     fn spaces_filter_rooms_without_activating_a_room() {
-        let mut app = App::default();
-        app.pane = Pane::Navigation;
-        app.nav_view = NavView::Spaces;
+        let mut app = App {
+            pane: Pane::Navigation,
+            nav_view: NavView::Spaces,
+            ..App::default()
+        };
         app.activate();
         assert_eq!(app.room_filter, Some("WeMatrix"));
         assert_eq!(app.nav_view, NavView::Rooms);

@@ -427,7 +427,10 @@ mod tests {
 
     #[test]
     fn members_align_roles_and_omit_default_role() {
-        assert_eq!(member_row("Alice", Some("Admin"), 20), "Alice          Admin");
+        assert_eq!(
+            member_row("Alice", Some("Admin"), 20),
+            "Alice          Admin"
+        );
         assert_eq!(
             member_row("Bob", Some("Moderator"), 20),
             "Bob        Moderator"

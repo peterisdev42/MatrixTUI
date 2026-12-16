@@ -549,14 +549,14 @@ impl App {
     fn line_start(&self, cursor: usize) -> usize {
         self.composer[..cursor]
             .iter()
-            .rposition(|ch| *ch == '\\n')
+            .rposition(|ch| *ch == '\n')
             .map_or(0, |index| index + 1)
     }
 
     fn line_end(&self, cursor: usize) -> usize {
         cursor + self.composer[cursor..]
             .iter()
-            .position(|ch| *ch == '\\n')
+            .position(|ch| *ch == '\n')
             .unwrap_or(self.composer.len() - cursor)
     }
 
@@ -588,7 +588,7 @@ impl App {
 
         if key.code == KeyCode::Enter {
             if selecting {
-                self.insert_char('\\n');
+                self.insert_char('\n');
             } else if command {
                 self.send_message();
             } else {
@@ -752,10 +752,10 @@ mod tests {
         app.insert_char('a');
         app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::SHIFT));
         app.insert_char('b');
-        assert_eq!(app.composer.iter().collect::<String>(), "a\\nb");
+        assert_eq!(app.composer.iter().collect::<String>(), "a\nb");
         app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
         assert!(!app.composer_visible());
-        assert_eq!(app.messages.last().unwrap().body, "a\\nb");
+        assert_eq!(app.messages.last().unwrap().body, "a\nb");
     }
 
     #[test]
@@ -777,7 +777,7 @@ mod tests {
     fn command_arrows_move_to_line_and_document_boundaries() {
         let mut app = App::default();
         app.open_composer();
-        app.composer = "abc\\ndef".chars().collect();
+        app.composer = "abc\ndef".chars().collect();
         app.composer_cursor = app.composer.len();
         app.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::CONTROL));
         assert_eq!(app.composer_cursor, 4);
